@@ -8,8 +8,9 @@
     --border-strong: #cfdce8;
 
     --text: #111111;
-    --text-muted: #64748b;
-    --text-faint: #94a3b8;
+    /* both stay above 4.5:1 on every surface text sits on, --bg and --accent-soft included */
+    --text-muted: #526175;
+    --text-faint: #5f6f86;
 
     /* --accent: text and borders, --accent-solid: fills under white text */
     --accent: #0061a2;
@@ -21,7 +22,7 @@
 
     --focus-ring: rgba(0, 97, 162, 0.14);
 
-    --lesson-text-mix: 10%;
+    --lesson-text-mix: 0%;
 }
 
 :root[data-theme="system"] {
@@ -37,7 +38,7 @@
         --border-strong: #354560;
         --text: #e6edf5;
         --text-muted: #9aa8bb;
-        --text-faint: #6b7a90;
+        --text-faint: #8290a6;
         --accent: #5eb0ea;
         --accent-solid: #0a6cb5;
         --accent-soft: #11304b;
@@ -57,7 +58,7 @@
     --border-strong: #354560;
     --text: #e6edf5;
     --text-muted: #9aa8bb;
-    --text-faint: #6b7a90;
+    --text-faint: #8290a6;
     --accent: #5eb0ea;
     --accent-solid: #0a6cb5;
     --accent-soft: #11304b;
