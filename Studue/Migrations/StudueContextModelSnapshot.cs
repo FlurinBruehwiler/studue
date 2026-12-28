@@ -83,7 +83,7 @@ namespace StudueSharp.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
 
-                    b.Property<int>("CreatedById")
+                    b.Property<int?>("CreatedById")
                         .HasColumnType("INTEGER");
 
                     b.Property<DateTime>("CreatedTime")
@@ -94,6 +94,18 @@ namespace StudueSharp.Migrations
 
                     b.Property<DateTime>("DueDateTime")
                         .HasColumnType("TEXT");
+
+                    b.Property<int?>("ExamDay")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime?>("ExamEnd")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ExamInfo")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("ExamKind")
+                        .HasColumnType("INTEGER");
 
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("INTEGER");
@@ -108,7 +120,7 @@ namespace StudueSharp.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
-                    b.Property<int>("UpdatedById")
+                    b.Property<int?>("UpdatedById")
                         .HasColumnType("INTEGER");
 
                     b.Property<DateTime>("UpdatedTime")
@@ -118,9 +130,10 @@ namespace StudueSharp.Migrations
 
                     b.HasIndex("CreatedById");
 
-                    b.HasIndex("ModuleInstanceId");
-
                     b.HasIndex("UpdatedById");
+
+                    b.HasIndex("ModuleInstanceId", "ExamKind", "ExamDay")
+                        .IsUnique();
 
                     b.ToTable("Assignements");
                 });
@@ -476,9 +489,7 @@ namespace StudueSharp.Migrations
                 {
                     b.HasOne("Studue.Student", "CreatedBy")
                         .WithMany("CreatedAssignments")
-                        .HasForeignKey("CreatedById")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+                        .HasForeignKey("CreatedById");
 
                     b.HasOne("Studue.ModuleInstance", "ModuleInstance")
                         .WithMany("Assignements")
@@ -488,11 +499,42 @@ namespace StudueSharp.Migrations
 
                     b.HasOne("Studue.Student", "UpdatedBy")
                         .WithMany()
-                        .HasForeignKey("UpdatedById")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+                        .HasForeignKey("UpdatedById");
+
+                    b.OwnsMany("Studue.ExamGroup", "ExamGroups", b1 =>
+                        {
+                            b1.Property<int>("AssignmentId");
+
+                            b1.Property<int>("__synthesizedOrdinal")
+                                .ValueGeneratedOnAddOrUpdate();
+
+                            b1.Property<string>("Code")
+                                .IsRequired();
+
+                            b1.Property<string>("Details")
+                                .IsRequired();
+
+                            b1.Property<DateTime>("End");
+
+                            b1.Property<DateOnly>("LastSeen");
+
+                            b1.Property<DateTime>("Start");
+
+                            b1.HasKey("AssignmentId", "__synthesizedOrdinal");
+
+                            b1.ToTable("Assignements");
+
+                            b1
+                                .ToJson("ExamGroups")
+                                .HasColumnType("TEXT");
+
+                            b1.WithOwner()
+                                .HasForeignKey("AssignmentId");
+                        });
 
                     b.Navigation("CreatedBy");
+
+                    b.Navigation("ExamGroups");
 
                     b.Navigation("ModuleInstance");
 

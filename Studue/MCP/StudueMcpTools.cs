@@ -37,7 +37,7 @@ public class StudueMcpTools(
 
     [McpServerTool(Name = "list_assignments")]
     [Description(
-        "Lists assignments of the student's modules for the current semester, earliest due date first. Assignments are shared: they are visible to and editable by everyone attending the module."
+        "Lists assignments of the student's modules for the current semester, earliest due date first. Assignments are shared: they are visible to and editable by everyone attending the module. Semester exams are listed too (isExam), with the start of the exam as due date (oral exams have no time, only the day); time and rooms are in examInfo and come from the official exam plan, only the details can be changed."
     )]
     public async Task<List<AssignmentDto>> ListAssignments(
         [Description("Optional module code to restrict the result to one module.")]
@@ -209,7 +209,7 @@ public class StudueMcpTools(
 
     [McpServerTool(Name = "update_assignment")]
     [Description(
-        "Changes an existing assignment. Only the fields that are given are changed, everything else keeps its current value."
+        "Changes an existing assignment. Only the fields that are given are changed, everything else keeps its current value. For exams only the details can be changed."
     )]
     public async Task<AssignmentDto> UpdateAssignment(
         [Description("Id of the assignment, as returned by list_assignments.")] int id,
@@ -231,6 +231,26 @@ public class StudueMcpTools(
 
                 RejectControlCharacters(title, nameof(title));
                 RejectControlCharacters(details, nameof(details));
+
+                if (assignment.ExamKind != null)
+                {
+                    if (
+                        details == null
+                        || title != null
+                        || dueDate != null
+                        || dueTime != null
+                        || mandatory != null
+                        || moduleCode != null
+                    )
+                        throw new McpException(
+                            "This is an exam from the official exam plan, only its details can be changed"
+                        );
+
+                    assignmentService.UpdateExamNotes(assignment, Student, NullIfEmpty(details));
+                    await databaseContext.SaveChangesAsync();
+
+                    return ToDto(assignment);
+                }
 
                 var model = new AssignmentModel
                 {
@@ -261,7 +281,7 @@ public class StudueMcpTools(
 
     [McpServerTool(Name = "delete_assignment")]
     [Description(
-        "Deletes an assignment. Everyone attending the module is allowed to do this, so only delete what the student explicitly asked to delete."
+        "Deletes an assignment. Everyone attending the module is allowed to do this, so only delete what the student explicitly asked to delete. Exams cannot be deleted."
     )]
     public async Task<string> DeleteAssignment(
         [Description("Id of the assignment, as returned by list_assignments.")] int id
@@ -330,8 +350,10 @@ public class StudueMcpTools(
             dueTime?.ToString("HH:mm"),
             assignment.Mandatory,
             assignment.CompletedByStudents.Any(x => x.Id == Student.Id),
-            assignment.CreatedBy.StudentId,
-            assignment.UpdatedBy.StudentId
+            assignment.ExamKind != null,
+            assignment.ExamInfo,
+            assignment.CreatedBy?.StudentId,
+            assignment.UpdatedBy?.StudentId
         );
     }
 

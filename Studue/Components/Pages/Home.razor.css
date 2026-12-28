@@ -273,6 +273,11 @@
     color: var(--accent);
 }
 
+.assignment-badge-exam {
+    background: var(--accent-solid);
+    color: #ffffff;
+}
+
 .assignment-badge-overdue {
     border-color: var(--danger);
     background: var(--danger-soft);

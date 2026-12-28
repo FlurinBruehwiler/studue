@@ -37,6 +37,18 @@ public class DatabaseContext(DbContextOptions<DatabaseContext> options) : DbCont
             .HasMany(x => x.DismissedByStudents)
             .WithMany(x => x.DismissedBanners);
 
+        modelBuilder.Entity<Assignment>().OwnsMany(x => x.ExamGroups, x => x.ToJson());
+
+        // ordinary assignments have neither a kind nor a day, and sqlite treats nulls as distinct
+        modelBuilder
+            .Entity<Assignment>()
+            .HasIndex(
+                "ModuleInstanceId",
+                nameof(Assignment.ExamKind),
+                nameof(Assignment.ExamDay)
+            )
+            .IsUnique();
+
         modelBuilder.Entity<ScheduleEntry>().OwnsMany(x => x.Occurrences, x => x.ToJson());
 
         modelBuilder
@@ -188,9 +200,38 @@ public class Assignment
 
     public DateTime DueDateTime { get; set; }
     public bool Mandatory { get; set; }
-    public Student CreatedBy { get; set; } = null!;
+
+    // null for exams, which come from stundenplan.zhaw.ch
+    public Student? CreatedBy { get; set; }
     public DateTime CreatedTime { get; set; }
 
-    public Student UpdatedBy { get; set; } = null!;
+    // null for exams until a student edits the notes
+    public Student? UpdatedBy { get; set; }
     public DateTime UpdatedTime { get; set; }
+
+    // Only set for exams, see ExamService. DueDateTime is when the exam starts, and Description
+    // holds the notes of the students: everything else is overwritten from the exam plan.
+    public ExamKind? ExamKind { get; set; }
+
+    // An exam that takes several days is one assignment per day: 0 for the first, 1 for the
+    // second. Unlike the date, this stays the same when the exam is moved.
+    public int? ExamDay { get; set; }
+    public DateTime? ExamEnd { get; set; }
+    public string? ExamInfo { get; set; }
+    public List<ExamGroup> ExamGroups { get; set; } = new();
+}
+
+public enum ExamKind
+{
+    Written,
+    Oral,
+}
+
+public class ExamGroup
+{
+    public string Code { get; set; } = null!;
+    public DateTime Start { get; set; }
+    public DateTime End { get; set; }
+    public string Details { get; set; } = null!;
+    public DateOnly LastSeen { get; set; }
 }

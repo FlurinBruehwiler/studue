@@ -16,13 +16,13 @@ in the web app. Assignments it creates are visible to everyone attending that mo
 | Tool | What it does |
 | --- | --- |
 | `list_my_modules` | Your modules this semester. The module codes it returns are the only ones the write tools accept. |
-| `list_assignments` | Assignments of your modules, earliest due date first. Optional filters: `moduleCode`, `from`, `to`. Defaults to today onwards. |
+| `list_assignments` | Assignments and semester exams of your modules, earliest due date first. Optional filters: `moduleCode`, `from`, `to`. Defaults to today onwards. |
 | `get_assignment` | One assignment by id. |
 | `get_schedule` | Your weekly lecture schedule — lets the assistant turn "until the next lecture" into a real date. |
 | `create_assignment` | Creates one assignment. |
 | `create_assignments` | Creates many at once (e.g. a whole semester plan). All or nothing: if one entry is invalid, nothing is written. |
-| `update_assignment` | Changes an existing assignment. Only the fields you pass are touched. |
-| `delete_assignment` | Deletes an assignment (soft delete, like in the web app). |
+| `update_assignment` | Changes an existing assignment. Only the fields you pass are touched. For exams only the details can be changed. |
+| `delete_assignment` | Deletes an assignment (soft delete, like in the web app). Exams cannot be deleted. |
 
 Dates are `yyyy-MM-dd`, times `HH:mm`. Leaving the time out means "that day, no specific time".
 

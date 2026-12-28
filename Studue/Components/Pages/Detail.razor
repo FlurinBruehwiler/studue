@@ -19,17 +19,27 @@
     <header class="page-header">
         <div>
             <h1>@_selectedAssignment.Title</h1>
-            <p>Due @FormatSwissDateAndTime(_selectedAssignment.DueDateTime)</p>
+            <p>@(_selectedAssignment.ExamKind == null ? "Due" : "On") @FormatSwissDateAndTime(_selectedAssignment.DueDateTime)</p>
         </div>
 
         @if (StudentContext.HasWriteAccess)
         {
-            <a href="@($"/edit/{_selectedAssignment.Id}")" class="app-button app-button-secondary">Edit</a>
+            <a href="@($"/edit/{_selectedAssignment.Id}")" class="app-button app-button-secondary">@(_selectedAssignment.ExamKind == null ? "Edit" : "Edit notes")</a>
         }
     </header>
 
     <div class="assignment-detail">
         <article class="panel assignment-detail-body">
+            @if (_selectedAssignment.ExamKind != null)
+            {
+                @foreach (var line in GetDetailLines(_selectedAssignment.ExamInfo))
+                {
+                    <p>@RenderRichLine(line)</p>
+                }
+
+                <h2>Notes</h2>
+            }
+
             @if (GetDetailLines(_selectedAssignment.Description).Any())
             {
                 @foreach (var line in GetDetailLines(_selectedAssignment.Description))
@@ -39,7 +49,7 @@
             }
             else
             {
-                <p class="assignment-detail-empty">No further details were added.</p>
+                <p class="assignment-detail-empty">@(_selectedAssignment.ExamKind == null ? "No further details were added." : "No notes yet. Add what your class should know, like topics or permitted aids.")</p>
             }
         </article>
 
@@ -48,16 +58,24 @@
                 <dt>Module</dt>
                 <dd>@_selectedAssignment.ModuleInstance.Module.Name</dd>
 
-                <dt>Due</dt>
+                <dt>@(_selectedAssignment.ExamKind == null ? "Due" : "Date")</dt>
                 <dd>@FormatSwissDateAndTime(_selectedAssignment.DueDateTime)</dd>
 
                 <dt>Type</dt>
-                <dd>@(_selectedAssignment.Mandatory ? "Mandatory" : "Optional")</dd>
+                <dd>@(_selectedAssignment.ExamKind switch
+                    {
+                        ExamKind.Written => "Written exam",
+                        ExamKind.Oral => "Oral exam",
+                        _ => _selectedAssignment.Mandatory ? "Mandatory" : "Optional"
+                    })</dd>
 
-                <dt>Created</dt>
-                <dd>@_selectedAssignment.CreatedBy.StudentId<span>@FormatDetailDateTime(_selectedAssignment.CreatedTime)</span></dd>
+                @if (_selectedAssignment.CreatedBy != null)
+                {
+                    <dt>Created</dt>
+                    <dd>@_selectedAssignment.CreatedBy.StudentId<span>@FormatDetailDateTime(_selectedAssignment.CreatedTime)</span></dd>
+                }
 
-                @if (_selectedAssignment.CreatedTime != _selectedAssignment.UpdatedTime)
+                @if (_selectedAssignment.UpdatedBy != null && _selectedAssignment.CreatedTime != _selectedAssignment.UpdatedTime)
                 {
                     <dt>Last edited</dt>
                     <dd>@_selectedAssignment.UpdatedBy.StudentId<span>@FormatDetailDateTime(_selectedAssignment.UpdatedTime)</span></dd>

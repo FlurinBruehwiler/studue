@@ -41,6 +41,7 @@ try
     builder.Services.AddScoped<StudentContext>();
     builder.Services.AddScoped<AssignmentService>();
     builder.Services.AddScoped<SemesterService>();
+    builder.Services.AddScoped<ExamService>();
     builder.Services.AddDbContextFactory<DatabaseContext>(
         (services, options) =>
         {

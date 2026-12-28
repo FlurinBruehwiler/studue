@@ -17,7 +17,8 @@ public class StudentContext(
     ILogger<StudentContext> logger,
     IOptions<Settings> settings,
     IHostEnvironment environment,
-    IDbContextFactory<DatabaseContext> studueContextFactory
+    IDbContextFactory<DatabaseContext> studueContextFactory,
+    ExamService examService
 )
 {
     public Student Student { get; private set; } = null!;
@@ -375,6 +376,10 @@ public class StudentContext(
             return false;
         }
 
+        // Fetched before the modules are looked up: whatever is slow between looking them up and
+        // saving gives another student time to create the same ones.
+        var examPlan = await examService.FetchExamPlan(student.StudentId, semester);
+
         student.LastFetchedSemester = semester;
         var searchHighlight = document.QuerySelector(".searchHighlight")!;
 
@@ -481,6 +486,9 @@ public class StudentContext(
             if (!student.ModuleInstances.Contains(moduleInstance))
                 student.ModuleInstances.Add(moduleInstance);
         }
+
+        if (examPlan != null)
+            await examService.ApplyExamPlan(student, semester, examPlan);
 
         return true;
 

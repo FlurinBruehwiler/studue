@@ -103,31 +103,38 @@ public class PushService(IDbContextFactory<DatabaseContext> contextFactory, IOpt
             .Where(x => x.DueDateTime > now && !x.IsDeleted)
             .ToListAsync();
 
-        (TimeSpan timespan, string dueInString)[] relevantTimes = [(TimeSpan.FromHours(1), "1 hour"), (TimeSpan.FromDays(1), "1 day")];
-
-        foreach (var relevantTime in relevantTimes)
+        foreach (var assignment in futureAssignments)
         {
-            var assignmentsToNotify = futureAssignments.Where(x =>
+            foreach (var (timespan, text) in GetReminders(assignment))
             {
-                var timeWhenNotificationShouldBeSent = x.DueDateTime - relevantTime.timespan;
-                return timeWhenNotificationShouldBeSent > lastNotificationTime && timeWhenNotificationShouldBeSent < now;
-            }).ToList();
-
-            foreach (var assignment in assignmentsToNotify)
-            {
-                await SendAsync(databaseContext, assignment, relevantTime.dueInString);
+                var timeWhenNotificationShouldBeSent = assignment.DueDateTime - timespan;
+                if (timeWhenNotificationShouldBeSent > lastNotificationTime && timeWhenNotificationShouldBeSent <= now)
+                    await SendAsync(databaseContext, assignment, text);
             }
         }
     }
 
-    private async Task SendAsync(DatabaseContext databaseContext, Assignment assignment, string dueIn)
+    private static (TimeSpan timespan, string text)[] GetReminders(Assignment assignment)
+    {
+        var isExam = assignment.ExamKind != null;
+
+        // midnight means "no specific time", so counting down to it makes no sense:
+        // there is one reminder at 18:00 the evening before instead
+        if (assignment.DueDateTime.TimeOfDay == TimeSpan.Zero)
+            return [(TimeSpan.FromHours(6), isExam ? "is tomorrow" : "is due tomorrow")];
+
+        var verb = isExam ? "starts" : "is due";
+        return [(TimeSpan.FromHours(1), $"{verb} in 1 hour"), (TimeSpan.FromDays(1), $"{verb} in 1 day")];
+    }
+
+    private async Task SendAsync(DatabaseContext databaseContext, Assignment assignment, string text)
     {
         var subscriptions = await databaseContext.Students
             .Where(x => x.ModuleInstances.Any(y => y.Assignements.Contains(assignment)) && !x.CompletedAssignments.Contains(assignment))
             .SelectMany(x => x.PushSubscriptions)
             .ToListAsync();
 
-        logger.LogInformation("Sending {0} notifications for '{1}' assignment", subscriptions.Count, assignment.Title);
+        logger.LogInformation("Sending {0} notifications: '{1} {2}'", subscriptions.Count, assignment.Title, text);
 
         var publicKey = await databaseContext.Configs.FirstAsync(x => x.Id == "VapidKey.Public");
         var privateKey = await databaseContext.Configs.FirstAsync(x => x.Id == "VapidKey.Private");
@@ -138,7 +145,7 @@ public class PushService(IDbContextFactory<DatabaseContext> contextFactory, IOpt
 
         var payload = JsonSerializer.Serialize(new
         {
-            title = $"{assignment.Title} is due in {dueIn}",
+            title = $"{assignment.Title} {text}",
             body = assignment.ModuleInstance.Module.Name,
             url = new Uri(new Uri(settings.Value.FrontendUrl), assignment.Id.ToString()).ToString()
         });

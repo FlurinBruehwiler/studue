@@ -42,6 +42,8 @@ public static class IcalService
             .ThenInclude(x => x.Module)
             .Include(x => x.ModuleInstances.Where(mi => mi.Semester == currentSemester))
             .ThenInclude(x => x.Assignements)
+            .Include(x => x.ModuleInstances.Where(mi => mi.Semester == currentSemester))
+            .ThenInclude(x => x.Module)
             .FirstOrDefaultAsync();
 
         if (student == null)
@@ -165,15 +167,21 @@ public static class IcalService
                         new CalendarEvent
                         {
                             Uid = $"assignment-{assignment.Id}@studue.ch",
-                            Summary = $"Assignment: {assignment.Title}",
-                            Description = assignment.Description,
+                            Summary =
+                                assignment.ExamKind == null
+                                    ? $"Assignment: {assignment.Title}"
+                                    : $"{assignment.Title}: {moduleInstance.Module.Name}",
+                            Description =
+                                assignment.ExamInfo == null
+                                    ? assignment.Description
+                                    : $"{assignment.ExamInfo}\n\n{assignment.Description}".Trim(),
                             Start = isAllDay
                                 ? new CalDateTime(dueDate)
                                 : new CalDateTime(assignment.DueDateTime, TimeZoneId),
                             End = isAllDay
                                 ? null
                                 : new CalDateTime(
-                                    assignment.DueDateTime.AddMinutes(30),
+                                    assignment.ExamEnd ?? assignment.DueDateTime.AddMinutes(30),
                                     TimeZoneId
                                 ),
                         }

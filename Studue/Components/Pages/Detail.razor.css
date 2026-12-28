@@ -19,6 +19,14 @@
     margin-bottom: 0;
 }
 
+.assignment-detail-body h2 {
+    margin: 1.5rem 0 0.75rem;
+    padding-top: 1.25rem;
+    border-top: 1px solid var(--border);
+    font-size: 1.1rem;
+    font-weight: 700;
+}
+
 .assignment-detail-empty {
     color: var(--text-faint);
 }

@@ -4,14 +4,21 @@
 @inject AssignmentService assignmentService
 @inject NavigationManager Navigation
 
-<PageTitle>@(AssignmentToUpdate != null ? "Edit assignment" : "New assignment")</PageTitle>
+<PageTitle>@Heading</PageTitle>
 
 <a href="/" class="page-back">&#8592; All assignments</a>
 
 <header class="page-header">
     <div>
-        <h1>@(AssignmentToUpdate != null ? "Edit assignment" : "New assignment")</h1>
-        <p>@(AssignmentToUpdate != null ? "Update this assignment for " : "Add an assignment for ")@studentContext.Student.Class.</p>
+        <h1>@Heading</h1>
+        @if (IsExam)
+        {
+            <p>@AssignmentToUpdate!.Title, @AssignmentToUpdate.ModuleInstance.Module.Name. Date and rooms come from the exam plan.</p>
+        }
+        else
+        {
+            <p>@(AssignmentToUpdate != null ? "Update this assignment for " : "Add an assignment for ")@studentContext.Student.Class.</p>
+        }
     </div>
 </header>
 
@@ -19,6 +26,8 @@
         <form method="post" class="assignment-form-body" @formname="assignment-form" @onsubmit="Submit">
             <AntiforgeryToken/>
 
+            @if (!IsExam)
+            {
             <div class="assignment-form-grid">
                 <div class="assignment-form-field">
                     <label for="assignment-module">Module</label>
@@ -53,13 +62,16 @@
                            class="assignment-form-control assignment-form-control-compact"
                            @bind-Value="AssignmentModel!.Title"/>
             </div>
+            }
 
             <div class="assignment-form-field">
-                <label for="assignment-details">Details</label>
+                <label for="assignment-details">@(IsExam ? "Notes" : "Details")</label>
                 <InputTextArea id="assignment-details" class="assignment-form-control assignment-form-textarea"
                                @bind-Value="AssignmentModel!.Details"/>
             </div>
 
+            @if (!IsExam)
+            {
             <div class="assignment-form-field">
                 <span>Type</span>
 
@@ -76,10 +88,11 @@
                     </div>
                 </InputRadioGroup>
             </div>
+            }
 
             <div class="assignment-form-footer">
                 <div class="assignment-form-footer-start">
-                    @if (AssignmentToUpdate != null)
+                    @if (AssignmentToUpdate != null && !IsExam)
                     {
                         var id = $"delete-assignment-{AssignmentToUpdate.Id}";
                         <button onclick="if(!confirm('Do you want to delete the assignment?')) return false;"
@@ -110,7 +123,7 @@
             </div>
         </form>
 
-        @if (AssignmentToUpdate != null)
+        @if (AssignmentToUpdate != null && !IsExam)
         {
             var id = $"delete-assignment-{AssignmentToUpdate.Id}";
             <form id="@id" method="post" class="assignment-form-delete" @formname=@id
@@ -128,6 +141,11 @@
 
     [SupplyParameterFromForm(FormName = "assignment-form")]
     public AssignmentModel? AssignmentModel { get; set; }
+
+    //only the notes of an exam can be edited, the rest comes from the exam plan
+    private bool IsExam => AssignmentToUpdate?.ExamKind != null;
+
+    private string Heading => IsExam ? "Edit notes" : AssignmentToUpdate != null ? "Edit assignment" : "New assignment";
 
     async Task DeleteAssignment(Assignment assignmentToUpdate)
     {
@@ -181,7 +199,11 @@
             if (!AssignmentService.Attends(AssignmentToUpdate, studentContext.Student))
                 return;
 
-            assignmentService.Update(AssignmentToUpdate, studentContext.Student, AssignmentModel);
+            if (IsExam)
+                assignmentService.UpdateExamNotes(AssignmentToUpdate, studentContext.Student, AssignmentModel.Details);
+            else
+                assignmentService.Update(AssignmentToUpdate, studentContext.Student, AssignmentModel);
+
             await DatabaseContext.SaveChangesAsync();
 
             Navigation.NavigateTo("/");

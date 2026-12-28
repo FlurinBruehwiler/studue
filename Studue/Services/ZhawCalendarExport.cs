@@ -17,7 +17,8 @@ public static partial class ZhawCalendarExport
         string Room,
         DateOnly Date,
         TimeOnly Start,
-        TimeOnly End
+        TimeOnly End,
+        string FullCode
     );
 
     //"IT.DB.V (otjj)" => module code and teacher shorthand
@@ -60,7 +61,8 @@ public static partial class ZhawCalendarExport
                     calendarEvent.Location?.Trim() ?? "",
                     DateOnly.FromDateTime(start),
                     TimeOnly.FromDateTime(start),
-                    TimeOnly.FromDateTime(end)
+                    TimeOnly.FromDateTime(end),
+                    match.Groups["code"].Value
                 )
             );
         }

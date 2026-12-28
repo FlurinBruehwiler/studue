@@ -27,8 +27,29 @@ public class AssignmentService(DatabaseContext context)
     public void Update(Assignment assignment, Student student, AssignmentModel model)
     {
         RequireAttendance(assignment, student);
+        RequireNoExam(assignment);
 
         SetValues(assignment, model, student);
+
+        context.EditLog.Add(
+            new EditLogEntry
+            {
+                Assignment = assignment,
+                Student = student,
+                Type = "change",
+                DateTime = Helper.Now(),
+            }
+        );
+    }
+
+    // the only thing about an exam that students can change
+    public void UpdateExamNotes(Assignment assignment, Student student, string? notes)
+    {
+        RequireAttendance(assignment, student);
+
+        assignment.UpdatedBy = student;
+        assignment.UpdatedTime = Helper.Now();
+        assignment.Description = notes;
 
         context.EditLog.Add(
             new EditLogEntry
@@ -44,6 +65,7 @@ public class AssignmentService(DatabaseContext context)
     public void Delete(Assignment assignment, Student student)
     {
         RequireAttendance(assignment, student);
+        RequireNoExam(assignment);
 
         assignment.IsDeleted = true;
 
@@ -71,6 +93,14 @@ public class AssignmentService(DatabaseContext context)
         if (!Attends(assignment, student))
             throw new AssignmentRuleException(
                 $"{student.StudentId} does not attend the module of assignment {assignment.Id}"
+            );
+    }
+
+    private static void RequireNoExam(Assignment assignment)
+    {
+        if (assignment.ExamKind != null)
+            throw new AssignmentRuleException(
+                "Exams come from the exam plan on stundenplan.zhaw.ch, only their details can be changed"
             );
     }
 

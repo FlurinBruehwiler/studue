@@ -104,18 +104,25 @@ else
                                 </div>
 
                                 <div class="assignment-card-actions">
-                                    @if (HasDueTime(assignment.DueDateTime) && assignment.DueDateTime <= Helper.Now())
+                                    @if (assignment.ExamKind == null && HasDueTime(assignment.DueDateTime) && assignment.DueDateTime <= Helper.Now())
                                     {
                                         <span class="assignment-badge assignment-badge-overdue">Overdue</span>
                                     }
 
-                                    <span class="assignment-badge @(assignment.Mandatory ? "assignment-badge-accent" : "assignment-badge-outline")">
-                                        @(assignment.Mandatory ? "Mandatory" : "Optional")
-                                    </span>
+                                    @if (assignment.ExamKind != null)
+                                    {
+                                        <span class="assignment-badge assignment-badge-exam">Exam</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="assignment-badge @(assignment.Mandatory ? "assignment-badge-accent" : "assignment-badge-outline")">
+                                            @(assignment.Mandatory ? "Mandatory" : "Optional")
+                                        </span>
+                                    }
 
                                     @if (StudentContext.HasWriteAccess)
                                     {
-                                        <a href="@($"/edit/{assignment.Id}")" class="assignment-edit-link" aria-label="Edit assignment">
+                                        <a href="@($"/edit/{assignment.Id}")" class="assignment-edit-link" aria-label="@(assignment.ExamKind == null ? "Edit assignment" : "Edit notes")">
                                             <svg viewBox="0 0 24 24" aria-hidden="true" class="assignment-edit-icon">
                                                 <path d="M12 20h9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path>
                                                 <path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4 12.5-12.5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path>

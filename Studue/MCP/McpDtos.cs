@@ -14,8 +14,10 @@ public record AssignmentDto(
     string? DueTime,
     bool Mandatory,
     bool CompletedByMe,
-    string CreatedBy,
-    string UpdatedBy
+    bool IsExam,
+    string? ExamInfo,
+    string? CreatedBy,
+    string? UpdatedBy
 );
 
 public record ScheduleEntryDto(
