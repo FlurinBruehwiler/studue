@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Text.Json;
 
 namespace Studue.Services;
 
@@ -7,20 +8,39 @@ namespace Studue.Services;
 // on the server (docs/offsite-backups.md).
 public static class OffsiteBackup
 {
-    private static readonly TimeSpan Timeout = TimeSpan.FromMinutes(10);
-
     // the CLI refreshes and stores its session on use, so two runs at once could invalidate each other's
     private static readonly SemaphoreSlim OneAtATime = new(1);
 
     public static bool IsConfigured(Settings settings) =>
         !string.IsNullOrEmpty(settings.ProtonDriveCli) && !string.IsNullOrEmpty(settings.ProtonDriveFolder);
 
-    public static async Task Upload(Settings settings, string backupPath, CancellationToken cancellationToken = default)
+    public static Task Upload(Settings settings, string backupPath, CancellationToken cancellationToken = default) =>
+        Run(settings, ["upload", "--json", backupPath, settings.ProtonDriveFolder!], TimeSpan.FromMinutes(10), cancellationToken);
+
+    // the names of the files in the Proton Drive folder right now
+    public static async Task<HashSet<string>> ListUploaded(Settings settings)
+    {
+        var json = await Run(settings, ["list", "--json", settings.ProtonDriveFolder!], TimeSpan.FromMinutes(1));
+
+        using var document = JsonDocument.Parse(json);
+        var names = new HashSet<string>();
+        foreach (var node in document.RootElement.EnumerateArray())
+        {
+            // "ok" is false for a name that could not be decrypted
+            var name = node.GetProperty("name");
+            if (name.GetProperty("ok").GetBoolean())
+                names.Add(name.GetProperty("value").GetString()!);
+        }
+
+        return names;
+    }
+
+    private static async Task<string> Run(Settings settings, string[] arguments, TimeSpan timeLimit, CancellationToken cancellationToken = default)
     {
         await OneAtATime.WaitAsync(cancellationToken);
         try
         {
-            await RunUpload(settings, backupPath, cancellationToken);
+            return await RunCli(settings, arguments, timeLimit, cancellationToken);
         }
         finally
         {
@@ -28,13 +48,10 @@ public static class OffsiteBackup
         }
     }
 
-    private static async Task RunUpload(Settings settings, string backupPath, CancellationToken cancellationToken)
+    private static async Task<string> RunCli(Settings settings, string[] arguments, TimeSpan timeLimit, CancellationToken cancellationToken)
     {
         // --json also turns off the CLI's interactive prompts
-        var startInfo = new ProcessStartInfo(
-            settings.ProtonDriveCli!,
-            ["filesystem", "upload", "--json", backupPath, settings.ProtonDriveFolder!]
-        )
+        var startInfo = new ProcessStartInfo(settings.ProtonDriveCli!, ["filesystem", .. arguments])
         {
             RedirectStandardInput = true,
             RedirectStandardOutput = true,
@@ -58,7 +75,7 @@ public static class OffsiteBackup
             process.StandardInput.Close();
 
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            timeout.CancelAfter(Timeout);
+            timeout.CancelAfter(timeLimit);
 
             string[] output;
             try
@@ -73,14 +90,16 @@ public static class OffsiteBackup
             {
                 process.Kill(entireProcessTree: true);
                 cancellationToken.ThrowIfCancellationRequested();
-                throw new TimeoutException($"The Proton Drive upload took longer than {Timeout.TotalMinutes} minutes");
+                throw new TimeoutException($"Proton Drive {arguments[0]} took longer than {timeLimit.TotalMinutes} min");
             }
 
             if (process.ExitCode != 0)
             {
                 var message = string.Join(" ", output.Select(x => x.Trim()).Where(x => x != ""));
-                throw new InvalidOperationException($"Proton Drive upload failed (exit code {process.ExitCode}): {message}");
+                throw new InvalidOperationException($"Proton Drive {arguments[0]} failed (exit code {process.ExitCode}): {message}");
             }
+
+            return output[1];
         }
     }
 }

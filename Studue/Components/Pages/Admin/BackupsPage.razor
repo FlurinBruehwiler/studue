@@ -37,6 +37,11 @@
 
     <p role="status">@_status</p>
 
+    @if (_offsiteError != null)
+    {
+        <p role="alert">Could not check Proton Drive: @_offsiteError</p>
+    }
+
     <table>
         <thead>
         <tr>
@@ -46,7 +51,7 @@
             <th></th>
             @if (OffsiteBackup.IsConfigured(Settings.Value))
             {
-                <th></th>
+                <th>Proton Drive</th>
             }
             <th></th>
         </tr>
@@ -61,7 +66,21 @@
                 <td><a href="/admin/backups/@Uri.EscapeDataString(backup.Name)" download>Download</a></td>
                 @if (OffsiteBackup.IsConfigured(Settings.Value))
                 {
-                    <td><button @onclick="() => UploadOffsite(backup)" disabled="@_busy">Upload to Proton Drive</button></td>
+                    <td>
+                        @if (_uploaded?.Contains(backup.Name) == true)
+                        {
+                            <text>✓ Uploaded</text>
+                        }
+                        else if (_uploaded == null && _offsiteError == null)
+                        {
+                            <text>Checking…</text>
+                        }
+                        else
+                        {
+                            <text>@(_uploaded == null ? "Unknown" : "Not uploaded")</text>
+                            <button @onclick="() => UploadOffsite(backup)" disabled="@_busy">Upload</button>
+                        }
+                    </td>
                 }
                 <td>
                     @if (_pendingRestore == backup.Name)
@@ -97,9 +116,38 @@
     private string _status = "";
     private bool _busy;
 
+    // what is in the Proton Drive folder, null until it has been checked
+    private HashSet<string>? _uploaded;
+    private string? _offsiteError;
+
     protected override void OnParametersSet()
     {
         Refresh();
+    }
+
+    // asking Proton takes a few seconds, so the page is shown first; this also skips the prerender
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender || !OffsiteBackup.IsConfigured(Settings.Value))
+            return;
+
+        await CheckOffsite();
+        StateHasChanged();
+    }
+
+    private async Task CheckOffsite()
+    {
+        try
+        {
+            _uploaded = await OffsiteBackup.ListUploaded(Settings.Value);
+            _offsiteError = null;
+        }
+        catch (Exception e)
+        {
+            Logger.LogError(e, "Could not list the backups on Proton Drive");
+            _uploaded = null;
+            _offsiteError = e.Message;
+        }
     }
 
     private void Refresh()
@@ -132,6 +180,7 @@
         {
             await OffsiteBackup.Upload(Settings.Value, backup.Path);
             _status = $"Uploaded {backup.Name} to Proton Drive.";
+            await CheckOffsite();
         });
     }
 

@@ -82,8 +82,8 @@ sudo systemctl restart studue
 
 ### 6. Test it
 
-Open `/admin/backups`, press "Upload to Proton Drive" next to a backup and check that the file
-shows up in Proton Drive. A failure here is only shown on the page; incidents are for the
+Open `/admin/backups` and press "Upload" next to a backup. It should then say "Uploaded": the page
+asks Proton Drive which backups are really there each time it is opened. A failure here is only shown on the page; incidents are for the
 nightly backup.
 
 ## When it fails
