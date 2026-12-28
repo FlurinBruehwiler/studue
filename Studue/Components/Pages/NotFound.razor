@@ -1,16 +1,6 @@
 @page "/not-found"
 @layout Layout.MainLayout
 
-<PageTitle>Page not found | Studue</PageTitle>
-
-<main class="not-found">
-    <a href="/" aria-label="Studue home">
-        <Logo Class="not-found-logo"/>
-    </a>
-
-    <p class="not-found-code">404</p>
-    <h1>Page not found</h1>
-    <p class="not-found-text">This page doesn't exist, or the assignment was deleted or belongs to a module you're not in.</p>
-
-    <a href="/" class="app-button app-button-primary not-found-home">Go home</a>
-</main>
+<StatusPage Code="404"
+            Title="Page not found"
+            Text="This page doesn't exist, or the assignment was deleted or belongs to a module you're not in."/>

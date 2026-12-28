@@ -1,0 +1,26 @@
+@* a full page for when there is nothing else to show, like a 404 or a crash *@
+<PageTitle>@Title | Studue</PageTitle>
+
+<main class="status-page">
+    <a href="/" aria-label="Studue home">
+        <Logo Class="status-page-logo"/>
+    </a>
+
+    <p class="status-page-code">@Code</p>
+    <h1>@Title</h1>
+    <p class="status-page-text">@Text</p>
+
+    <a href="/" class="app-button app-button-primary status-page-home">Go home</a>
+
+    @if (Detail != null)
+    {
+        <p class="status-page-detail">@Detail</p>
+    }
+</main>
+
+@code {
+    [Parameter] [EditorRequired] public int Code { get; set; }
+    [Parameter] [EditorRequired] public string Title { get; set; } = "";
+    [Parameter] [EditorRequired] public string Text { get; set; } = "";
+    [Parameter] public string? Detail { get; set; }
+}

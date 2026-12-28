@@ -116,25 +116,51 @@ try
 
     app.UseSerilogRequestLogging();
 
-    app.UseExceptionHandler(errorApp =>
-    {
-        errorApp.Run(async context =>
+    app.UseExceptionHandler("/error", createScopeForErrors: true);
+
+    // inside the exception handler, so it sees the exception before the error page replaces it
+    app.Use(
+        async (context, next) =>
         {
-            var exceptionHandlerPathFeature = context.Features.Get<IExceptionHandlerPathFeature>();
-
-            var ex = exceptionHandlerPathFeature?.Error;
-
-            if (ex != null)
+            try
             {
-                await context
-                    .RequestServices.GetRequiredService<StudentContext>()
-                    .GenerateIncident("Exception occured", ex);
+                await next(context);
             }
+            catch (Exception e) when (!context.RequestAborted.IsCancellationRequested)
+            {
+                try
+                {
+                    await context
+                        .RequestServices.GetRequiredService<StudentContext>()
+                        .GenerateIncident(
+                            $"Exception occured on {context.Request.Method} {context.Request.Path} (request {context.TraceIdentifier})",
+                            e
+                        );
+                }
+                catch (Exception incidentError)
+                {
+                    context
+                        .RequestServices.GetRequiredService<ILogger<Program>>()
+                        .LogError(incidentError, "Could not record the incident");
+                }
 
-            context.Response.StatusCode = 500;
-            await context.Response.WriteAsync("An error occurred.");
-        });
-    });
+                // the error page itself is broken, or a script is calling and would show the html as text
+                var plainText =
+                    context.Features.Get<IExceptionHandlerFeature>() != null
+                    || !(
+                        HttpMethods.IsGet(context.Request.Method)
+                        || HttpMethods.IsHead(context.Request.Method)
+                    );
+
+                if (!plainText || context.Response.HasStarted)
+                    throw;
+
+                context.Response.Clear();
+                context.Response.StatusCode = StatusCodes.Status500InternalServerError;
+                await context.Response.WriteAsync("An error occurred.");
+            }
+        }
+    );
 
     using (var scope = app.Services.CreateScope())
     {
@@ -147,8 +173,6 @@ try
     {
         // before anything that writes a body
         app.UseResponseCompression();
-
-        app.UseExceptionHandler("/Error", createScopeForErrors: true);
         app.UseHsts();
     }
 

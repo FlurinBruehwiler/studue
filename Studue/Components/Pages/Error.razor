@@ -1,23 +1,13 @@
-﻿@page "/error"
-@using System.Diagnostics
+@page "/error"
+@layout Layout.MainLayout
 
-<PageTitle>Error</PageTitle>
+<StatusPage Code="500"
+            Title="Something went wrong"
+            Text="That's on us, not you. Try again in a moment."
+            Detail="@(HttpContext == null ? null : $"Request {HttpContext.TraceIdentifier}")"/>
 
-<h1 class="text-danger">Error</h1>
-@if (ShowRequestId)
-{
-    <span>
-        Request ID:
-        <code>@RequestId</code>
-    </span>
-}
-
-@code{
-    [CascadingParameter] private HttpContext? HttpContext { get; set; }
-
-    private string? RequestId { get; set; }
-    private bool ShowRequestId => !string.IsNullOrEmpty(RequestId);
-
-    protected override void OnInitialized() =>
-        RequestId = Activity.Current?.Id ?? HttpContext?.TraceIdentifier;
+@code {
+    //the incident is recorded with the same id
+    [CascadingParameter]
+    private HttpContext? HttpContext { get; set; }
 }
