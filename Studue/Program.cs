@@ -231,15 +231,30 @@ try
         }
     );
 
-    // re-executing into the html not-found page would replace the json body and the
-    // WWW-Authenticate header an mcp client needs to understand a 401
-    app.UseWhen(
-        context => !context.Request.Path.StartsWithSegments(StudueMcp.RoutePrefix),
-        branch =>
-            branch.UseStatusCodePagesWithReExecute(
-                "/not-found",
-                createScopeForStatusCodePages: true
+    // not inside a UseWhen: a branch cannot re-run routing, so urls that match no endpoint
+    // would never reach /not-found and get an empty response
+    app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
+    app.Use(
+        async (context, next) =>
+        {
+            await next(context);
+
+            // the page only makes sense for a browser hitting a 404, and an mcp client needs the
+            // json body and the WWW-Authenticate header to understand its errors
+            var showNotFoundPage =
+                context.Response.StatusCode == StatusCodes.Status404NotFound
+                && (
+                    HttpMethods.IsGet(context.Request.Method)
+                    || HttpMethods.IsHead(context.Request.Method)
+                )
+                && !context.Request.Path.StartsWithSegments(StudueMcp.RoutePrefix);
+
+            if (
+                !showNotFoundPage
+                && context.Features.Get<IStatusCodePagesFeature>() is { } statusCodePages
             )
+                statusCodePages.Enabled = false;
+        }
     );
     app.UseHttpsRedirection();
 

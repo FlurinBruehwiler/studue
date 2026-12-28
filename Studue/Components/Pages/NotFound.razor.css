@@ -1,0 +1,46 @@
+.not-found {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    min-height: 100dvh;
+    padding: 1.5rem;
+    box-sizing: border-box;
+    text-align: center;
+}
+
+/* the logo is its own component, so its svg does not carry this file's scope */
+.not-found ::deep .not-found-logo {
+    display: block;
+    width: 11rem;
+    height: auto;
+}
+
+.not-found-code {
+    margin: 2rem 0 0;
+    color: var(--accent);
+    font-size: clamp(4.5rem, 16vw, 7rem);
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: -0.04em;
+}
+
+.not-found h1 {
+    margin: 0.75rem 0 0;
+    color: var(--text);
+    font-size: 1.75rem;
+    font-weight: 700;
+    letter-spacing: -0.03em;
+}
+
+.not-found-text {
+    margin: 0.75rem 0 0;
+    max-width: 28rem;
+    color: var(--text-muted);
+    line-height: 1.6;
+}
+
+.not-found-home {
+    margin-top: 1.75rem;
+}
