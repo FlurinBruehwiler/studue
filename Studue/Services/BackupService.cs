@@ -4,23 +4,52 @@ using Microsoft.Extensions.Options;
 
 namespace Studue.Services;
 
-public class BackupService(IOptions<Settings> settings, ILogger<BackupService> logger) : BackgroundService
+public class BackupService(IOptions<Settings> settings, IServiceScopeFactory scopeFactory, ILogger<BackupService> logger) : BackgroundService
 {
+    // Zurich time. A fixed time rather than "a day after startup", which every deploy would push back
+    private static readonly TimeOnly BackupTime = new(4, 0);
+
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         while (true)
         {
-            await Task.Delay(TimeSpan.FromDays(1), stoppingToken);
+            var now = Helper.Now();
+            var next = DateOnly.FromDateTime(now).ToDateTime(BackupTime);
+            if (next <= now)
+                next = next.AddDays(1);
+
+            await Task.Delay(next - now, stoppingToken);
+
             try
             {
-                await CreateBackup(settings.Value);
+                var backupPath = await CreateBackup(settings.Value);
                 ClearOldBackups();
                 logger.LogInformation("Created backup");
+
+                if (OffsiteBackup.IsConfigured(settings.Value))
+                {
+                    await OffsiteBackup.Upload(settings.Value, backupPath, stoppingToken);
+                    logger.LogInformation("Uploaded backup to Proton Drive");
+                }
             }
-            catch (Exception e)
+            catch (Exception e) when (!stoppingToken.IsCancellationRequested)
             {
-                logger.LogError(e, "Backup failed!!!");
+                await ReportFailure(e);
             }
+        }
+    }
+
+    private async Task ReportFailure(Exception failure)
+    {
+        try
+        {
+            await using var scope = scopeFactory.CreateAsyncScope();
+            await scope.ServiceProvider.GetRequiredService<StudentContext>().GenerateIncident("Backup failed", failure);
+        }
+        catch (Exception e)
+        {
+            // an exception escaping from here would stop the whole app
+            logger.LogError(e, "Could not create an incident for the failed backup");
         }
     }
 

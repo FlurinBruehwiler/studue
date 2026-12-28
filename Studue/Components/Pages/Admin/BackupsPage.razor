@@ -15,8 +15,12 @@
     <h2>Backups</h2>
 
     <p>
-        A backup is taken once a day and the newest 10 are kept, in <code>@Path.GetFullPath(Settings.Value.DatabaseBackupDir)</code>.
+        A backup is taken every night and the newest 10 are kept, in <code>@Path.GetFullPath(Settings.Value.DatabaseBackupDir)</code>.
         Restoring replaces the live database. The current database is backed up first, so a restore can be undone by restoring that backup.
+        @if (OffsiteBackup.IsConfigured(Settings.Value))
+        {
+            <text>The nightly backup is also uploaded to Proton Drive, in <code>@Settings.Value.ProtonDriveFolder</code>.</text>
+        }
     </p>
 
     <p>
@@ -40,6 +44,10 @@
             <th>Created</th>
             <th>Size</th>
             <th></th>
+            @if (OffsiteBackup.IsConfigured(Settings.Value))
+            {
+                <th></th>
+            }
             <th></th>
         </tr>
         </thead>
@@ -51,6 +59,10 @@
                 <td>@ToZurich(backup.CreatedUtc).ToString("dd.MM.yyyy HH:mm")</td>
                 <td>@FormatSize(backup.Size)</td>
                 <td><a href="/admin/backups/@Uri.EscapeDataString(backup.Name)" download>Download</a></td>
+                @if (OffsiteBackup.IsConfigured(Settings.Value))
+                {
+                    <td><button @onclick="() => UploadOffsite(backup)" disabled="@_busy">Upload to Proton Drive</button></td>
+                }
                 <td>
                     @if (_pendingRestore == backup.Name)
                     {
@@ -111,6 +123,15 @@
             await using var upload = fileEvent.File.OpenReadStream(MaxUploadSize);
             var path = await BackupService.SaveUpload(Settings.Value, upload);
             _status = $"Uploaded as {Path.GetFileName(path)}. Restore it from the list to use it.";
+        });
+    }
+
+    private async Task UploadOffsite(BackupService.BackupFile backup)
+    {
+        await Run(async () =>
+        {
+            await OffsiteBackup.Upload(Settings.Value, backup.Path);
+            _status = $"Uploaded {backup.Name} to Proton Drive.";
         });
     }
 
