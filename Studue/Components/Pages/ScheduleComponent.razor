@@ -40,8 +40,14 @@ else
                             @(collapsible != null ? weekday[..3] : weekday)
                         </div>
 
-                        @foreach (var (rowIndex, _) in slots.Index())
+                        @foreach (var (rowIndex, slotIndex) in slots.Index())
                         {
+                            //a line behind a card would show through at its rounded corners
+                            var occupied = entries.Any(x => ScheduleSlots.IndexOf(x.StartTime) is var start && slotIndex >= start && slotIndex < start + x.Duration);
+
+                            if (occupied)
+                                continue;
+
                             <div class="schedule-slot-line" style="grid-row: @(rowIndex + 2);" aria-hidden="true"></div>
                         }
 
